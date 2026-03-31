@@ -1,0 +1,200 @@
+train:
+  train_runner: sfdemorpher
+  train_dis: true
+  dis_train_start_step: 0
+  demorpher_optimizer: ranger
+  disc_optimizer: adam
+  checkpoint_step: 4000
+  bs_used_before_adv_loss: 2
+  steps: 68001
+
+  log_step: 2000
+  val_step: 4000
+  num_plot_imgs: 10
+  val_frs: adaface
+  frs_fmr: 0.001
+
+  live_scheduler_start_step: 0
+  live_scheduler_end_step: 40000
+  live_scheduler_final_prob: 0.8
+
+exp:
+  exp_dir: experiments
+  seed: 42
+  
+model:
+  method: sfdemorpher
+  device: cuda:0
+  batch_size: 2
+  workers: 4
+
+optimizers:
+    ranger:
+      lr: 0.00005
+
+data:
+  train:
+    - dataset_type: demorph_db_demorphing
+      dataset_root: /home/raul/datasets/preprocessed/DemorphDB/
+      morphing_methods: [UTW-NS, UTW-StyleGAN2]
+      test_subset: false
+      weight: 1.0
+      transform_args:
+        augmentations:
+          flip: { p: 0.5, shared: true }
+        transforms:
+          tf_256:
+            size: [256, 256]
+            #augmentations:
+            #  color_jitter: { p: 0.8, shared: false, brightness: [0.7, 1.2], contrast: [0.7, 1.2], saturation: [0.8, 1.2], hue: [-0.02, 0.02]}
+            #  gaussian_blur: { p: 0.5, shared: false, kernel_size: 3, sigma: [0.2, 2.0] }
+          tf_256_clean:
+            size: [256, 256]
+          tf_1024:
+            size: null
+            
+    - dataset_type: fluxsynid_demorphing
+      dataset_root: /home/raul/datasets/preprocessed/FLUXSynID/
+      morphs_root: /home/raul/datasets/preprocessed/FLUXSynID-Morphs/
+      morphing_methods: [UTW-NS, UTW-StyleGAN2]
+      weight: 2.0
+      transform_args:
+        augmentations:
+          flip: { p: 0.5, shared: true }
+        transforms:
+          tf_256:
+            size: [256, 256]
+            #augmentations:
+            #  color_jitter: { p: 0.8, shared: false, brightness: [0.7, 1.2], contrast: [0.7, 1.2], saturation: [0.8, 1.2], hue: [-0.02, 0.02]}
+            #  gaussian_blur: { p: 0.5, shared: false, kernel_size: 3, sigma: [0.2, 2.0] }
+          tf_256_clean:
+            size: [256, 256]
+          tf_1024:
+            size: null
+  test:
+    - dataset_type: fei_morphs_demorphing
+      dataset_root: /home/raul/datasets/preprocessed/FEI/
+      morphs_root: /home/raul/datasets/preprocessed/FEI_Morph_v2/
+      morphing_methods: [C02, C03, C08]
+      morphing_factors: ['50']
+      live_img_types: ['12','13']
+      flip_acc: false
+      transform_args:
+        transforms:
+          tf_256:
+            size: [256, 256]
+          tf_256_clean:
+            size: [256, 256]
+          tf_1024:
+            size: null
+ 
+method_losses:
+  losses:
+    - name: id_genuine
+      type: id
+      coef: 0.1
+      frs_model: adaface
+      input_keys: [a_img_clean, a_hat_img]
+      mode: bona_fide
+
+    - name: id_morph
+      type: id 
+      coef: 1.0
+      frs_model: adaface
+      input_keys: [b_img_clean, b_hat_img]
+      mode: morph
+
+    - name: inv_id_morph
+      type: id_inv 
+      coef: 0.6
+      frs_model: adaface
+      margin: -0.5
+      input_keys: [a_chosen_img_clean, b_hat_img]
+      mode: morph
+
+    - name: l2_genuine
+      type: l2
+      coef: 0.1
+      input_keys: [a_img_clean, a_hat_img]
+      mode: bona_fide
+
+    - name: l2_morph
+      type: l2
+      coef: 1.0
+      input_keys: [b_img_clean, b_hat_img]
+      mode: morph
+
+    - name: lpips_genuine
+      type: lpips
+      coef: 0.08
+      input_keys: [a_img_clean, a_hat_img]
+      mode: bona_fide
+
+    - name: lpips_morph
+      type: lpips
+      coef: 0.8
+      input_keys: [b_img_clean, b_hat_img]
+      mode: morph
+
+    - name: ms-ssim_genuine
+      type: ms-ssim
+      coef: 0.04
+      input_keys: [a_img_clean, a_hat_img]
+      mode: bona_fide
+
+    - name: ms-ssim_morph
+      type: ms-ssim
+      coef: 0.4
+      input_keys: [b_img_clean, b_hat_img]
+      mode: morph
+
+    - name: method_adv_a
+      type: method_adv
+      coef: 0.01
+      input_keys: [disc_a_hat]
+      mode: bona_fide
+
+    - name: method_adv_b
+      type: method_adv
+      coef: 0.01
+      input_keys: [disc_b_hat]
+      mode: morph
+
+    - name: feat_rec_genuine
+      type: feat_rec
+      coef: 0.01
+      input_keys: [a_feat_clean, a_hat_feat]
+      mode: bona_fide
+
+    - name: feat_rec_morph
+      type: feat_rec
+      coef: 0.1
+      input_keys: [b_feat_clean, b_hat_feat]
+      mode: morph
+
+disc_losses:
+  losses:
+    - name: disc_adv_b
+      type: disc_adv
+      coef: 1
+      input_keys: [b_img_hres, b_hat_img_hres]
+      mode: morph
+
+    - name: disc_adv_a
+      type: disc_adv
+      coef: 1
+      input_keys: [a_img_hres, a_hat_img_hres]
+      mode: bona_fide
+
+    - name: r1_b
+      type: r1
+      coef: 10
+      input_keys: [b_img_hres, step]
+      mode: morph
+
+    - name: r1_a
+      type: r1
+      coef: 10
+      input_keys: [a_img_hres, step]
+      mode: bona_fide
+

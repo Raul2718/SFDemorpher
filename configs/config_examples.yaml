@@ -1,0 +1,172 @@
+
+# Training parameters
+train:
+
+  # Training runner class from runners/training_runners.py
+  train_runner: sfdemorpher
+  # true = train discriminator network
+  train_dis: true
+  # step from which the discriminator network is trained (can be delayed)
+  dis_train_start_step: 0
+  # Adam or Ranger optimizers are available
+  demorpher_optimizer: ranger
+  disc_optimizer: adam
+  # How often (number of steps) the checkpoints are saved
+  checkpoint_step: 4000
+  # Batch size before discriminator is trained
+  bs_used_before_adv_loss: 2
+  # Number of training steps (batches)
+  steps: 68001
+  # How often (number of steps) the logging is done
+  log_step: 2000
+  # How often (number of steps) the validation data is evaluated
+  val_step: 4000
+  # Controls how many rows of images are used in validation and log images 
+  num_plot_imgs: 10
+  # FRS used in validation 
+  val_frs: adaface                              # Options: [adaface, arcface, curricularface]
+  # FRS threshold value used in validation based on FMR on DemorphDB
+  frs_fmr: 0.001                                # Options: [0.001, 0.0001]
+
+  # Scheduler for introducing live capture images in the training
+  # Step from which the linear scheduler starts increasing probability of live images from 0%
+  live_scheduler_start_step: 0
+  # Step when the scheduler stops changing the probability of using live images
+  live_scheduler_end_step: 40000
+  # Final probability of live images being used at and after live_scheduler_end_step (e.g., 0.8 corresponds to 80%)
+  live_scheduler_final_prob: 0.8
+
+exp:
+  # Folder where the weights and logs of all experiments are saved
+  exp_dir: experiments
+  seed: 42
+  
+model:
+  # Method name for the folder to be created under exp_dir
+  method: sfdemorpher
+  device: cuda:0
+  batch_size: 2
+  workers: 4
+
+# Optimizers have a set of their own parameters that can be set
+optimizers:
+    ranger:
+      lr: 0.00005
+
+# Different training and evaluation datasets:
+data:
+  train: # (or test:)
+  # FLUXSynID:
+  - dataset_type: fluxsynid_demorphing
+    dataset_root: /home/raul/datasets/preprocessed/FLUXSynID/
+    morphs_root: /home/raul/datasets/preprocessed/FLUXSynID-Morphs/
+    morphing_methods: [UTW-NS, UTW-StyleGAN2]   # Options: [UTW-NS, UTW-StyleGAN2]
+
+    # HNU-FM:
+  - dataset_type: hnu_fm_morphs_demorphing
+    dataset_root: /home/raul/datasets/preprocessed/HNU-FM/
+    live_img_types: [scenario_1]                # Options: ["scenario_1", "scenario_2"]
+
+    # FEI Morph V2
+  - dataset_type: fei_morphs_demorphing
+    dataset_root: /home/raul/datasets/preprocessed/FEI/
+    morphs_root: /home/raul/datasets/preprocessed/FEI_Morph_v2/
+    morphing_methods: [C02]                     # Options: ["C02", "C03", "C05", "C08", "C15", "C16"]
+    morphing_factors: ['50']                    # Options: ["30", "50"]
+    live_img_types: ['12']                      # Options: ["12", "13"] (ID-12.jpg and ID-13.jpg FEI images)
+    flip_acc: false                             # false = accomplice restoration. true = criminal restoration
+
+    # DemorphDB
+  - dataset_type: demorph_db_demorphing
+    dataset_root: /home/raul/datasets/preprocessed/DemorphDB/
+    morphing_methods: [UTW-NS, UTW-StyleGAN2]   # Options: [UTW, UTW-NS, UTW-StyleGAN2]
+    test_subset: true                           # Set to true to not include FRLL dataset identities
+
+    # FRLL-Morphs
+  - dataset_type: frll_morphs_demorphing
+    dataset_root: /home/raul/datasets/preprocessed/FRLL-Morphs-UTW/
+    morphing_methods: [morph_utw]
+
+    # Parameters below can be used on any dataset_type object separately
+
+    # weight sets relative weight of how many images are choosen for a specific dataset.
+    # for example, if dataset A has 1.0 and dataset B has 2.0, then 2 times more images are used from dataset B 
+    # weight only works with 'train' data, not 'test' 
+    weight: 1.0                        
+
+    transform_args:
+        augmentations:
+        # Horizontal image flips. If shared=true, all images in the batch are flipped or not (morph, GT, etc.)
+        # based on probability p
+          flip: { p: 0.5, shared: true }      
+        
+        # Multiple transforms are supported if datasets/datasets.py is edited. Currently three options are used:
+        transforms:
+
+          # Default transform to size 256x256 pixels for encoding images
+          tf_256:
+            size: [256, 256]
+
+            # Different data augmentation methods are supported, however, the final SFDemorpher only used 'flip' from above
+            augmentations:
+              color_jitter: { p: 0.8, shared: false, brightness: [0.7, 1.2], contrast: [0.7, 1.2], saturation: [0.8, 1.2], hue: [-0.02, 0.02]}
+              gaussian_blur: { p: 0.5, shared: false, kernel_size: 3, sigma: [0.2, 2.0] }
+
+          # This transform is useful if data augmentaion methods are used, as this transform keeps images wihtout any data augmenation
+          # for loss functions that should instead use clean images
+          tf_256_clean:
+            size: [256, 256]
+
+          # This transfrom keeps images at 1024x1024 resolution which is reqired for the discriminator training
+          tf_1024:
+            size: null         
+
+# Losses for training the demorphing model
+method_losses:
+  losses:
+    # Unique loss name
+    - name: id_genuine 
+      # Loss type (for more information, refer to training/losses.py)
+      type: id                # Options: [l1, l2, lpips, lpips_scale, id, id_inv, psnr, ssim, ms-ssim, method_adv]
+      coef: 0.1               # Loss coefficient (weight)
+      frs_model: adaface      # Optional parameter for id loss. This is different for each loss
+      # Input keys represent available data that could be used for computing this loss function
+      # For more information refer to bona_fide_batch_data_dict and morph_batch_data_dict in runners/training_runners.py
+      input_keys: [a_img_clean, a_hat_img]
+      mode: bona_fide         # Options: bona_fide or morph
+
+    - name: id_morph
+      type: id 
+      coef: 1.0
+      frs_model: adaface
+      input_keys: [b_img_clean, b_hat_img]
+      mode: morph
+
+    # and so on ...
+
+# Losses for training the discriminator network
+disc_losses:
+  losses:
+    - name: disc_adv_b
+      type: disc_adv
+      coef: 1
+      input_keys: [b_img_hres, b_hat_img_hres]
+      mode: morph
+
+    - name: disc_adv_a
+      type: disc_adv
+      coef: 1
+      input_keys: [a_img_hres, a_hat_img_hres]
+      mode: bona_fide
+
+    - name: r1_b
+      type: r1
+      coef: 10
+      input_keys: [b_img_hres, step]
+      mode: morph
+
+    - name: r1_a
+      type: r1
+      coef: 10
+      input_keys: [a_img_hres, step]
+      mode: bona_fide
