@@ -215,6 +215,10 @@ For each processed pair, the following files are saved:
 - Higher values indicate higher similarity between demorphed image and trusted reference (less likely to be a morph)
 - Threshold depends on the FRS configuration (default: ~0.331 for AdaFace)
 
+## FLUXSynID Morphs
+
+The FLUXSynID morphs generated for training SFDemorpher are available [here](https://drive.google.com/file/d/1fRlCLPtBZ8d_ecqnN33vSWqJpEqWHzct/view?usp=sharing). The archive contains the UTW-NS and UTW-StyleGAN morphs described in the paper.
+
 ## Citation
 
 If you use this code or the SFDemorpher model in your research, please cite our paper:
