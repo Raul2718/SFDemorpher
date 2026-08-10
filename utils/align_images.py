@@ -16,7 +16,6 @@ import threading
 from pathlib import Path
 from configs.paths import DefaultPaths
 
-
 _local = threading.local()
 
 
@@ -38,7 +37,6 @@ def parse_args():
         "--device",
         type=str,
         default="cuda",
-        choices=["cuda", "cpu"],
         help="Device to use for FaceAlignment (default: cuda)",
     )
     return parser.parse_args()
