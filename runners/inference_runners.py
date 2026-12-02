@@ -27,6 +27,7 @@ from utils.crop_faces import FaceCropper
 from utils.align_images import landmarks_consistent, image_align
 from configs.paths import DefaultPaths
 from models.face_recognition.adaface.model import AdaFace
+from models.demorphers.styledemorpher.styledemorpher import StyleDemorpher
 
 FRS_THRESH = json.loads(Path(DefaultPaths.frs_thresholds).read_text())["0.0001"]["adaface"]
 
@@ -84,6 +85,13 @@ def parse_args():
         type=str,
         default=None,
         help="Path to SFDemorpher checkpoint. Default: uses DefaultPaths.sfdemorpher_weights",
+    )
+    parser.add_argument(
+        "--model",
+        type=str,
+        default="sfdemorpher",
+        choices=["sfdemorpher", "styledemorpher_stylegan2", "styledemorpher_traditional"],
+        help="Demorphing model to use. Default: sfdemorpher",
     )
 
     return parser.parse_args()
@@ -422,10 +430,17 @@ class DemorphingModels:
         no_preprocessing: If True, skip background removal and alignment.
     """
 
-    def __init__(self, device: str = "cuda:0", checkpoint_path: Optional[str] = None, no_preprocessing: bool = False):
+    def __init__(
+        self,
+        device: str = "cuda:0",
+        checkpoint_path: Optional[str] = None,
+        no_preprocessing: bool = False,
+        model: str = "sfdemorpher",
+    ):
         self.device = device
         self.checkpoint_path = checkpoint_path or DefaultPaths.sfdemorpher_weights
         self.preprocess = not no_preprocessing
+        self.model = model
 
         self.sfdemorpher = None
         self.frs = None
@@ -440,9 +455,12 @@ class DemorphingModels:
             self.preprocessor = DemorphingPreprocessor(device=self.device)
             print(f"  - Image preprocessor loaded on {self.device}")
 
-        self.sfdemorpher = load_sfdemorpher(self.device, self.checkpoint_path)
+        if self.model == "sfdemorpher":
+            self.sfdemorpher = load_sfdemorpher(self.device, self.checkpoint_path)
+        else:
+            self.sfdemorpher = StyleDemorpher(self.device, demorpher_type=self.model.split("_")[1])
         self.sfdemorpher.eval()
-        print(f"  - SFDemorpher loaded on {self.device}")
+        print(f"  - {self.model} loaded on {self.device}")
 
         self.frs = AdaFace(device=self.device)
         print(f"  - AdaFace loaded on {self.device}")
@@ -820,7 +838,9 @@ def main():
     print(f"Using device: {device}")
 
     # Initialize and load models
-    models = DemorphingModels(device=device, checkpoint_path=args.checkpoint, no_preprocessing=args.no_preprocessing)
+    models = DemorphingModels(
+        device=device, checkpoint_path=args.checkpoint, no_preprocessing=args.no_preprocessing, model=args.model
+    )
     models.load_all()
 
     # Run inference based on mode

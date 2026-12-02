@@ -70,6 +70,11 @@ To run the code, you must download the following pre-trained weights and place t
 | [**AdaFace**](https://drive.google.com/file/d/1dswnavflETcnAuplZj1IOKKP0eM8ITgT/view) | `models/face_recognition/adaface/checkpoints/adaface_ir101_webface12m.ckpt` |
 | [**ArcFace**](https://1drv.ms/u/s!AhMqVPD44cDOhkPsOU2S_HFpY9dC) (optional) | `models/face_recognition/arcface/checkpoints/ArcFace.pth` |
 | [**CurricularFace**](https://drive.google.com/open?id=1upOyrPzZ5OI3p6WkA5D5JFYCeiZuaPcp) (optional) | `models/face_recognition/curricularface/checkpoints/CurricularFace.pth` |
+| [**StyleDemorpher encoder**](https://huggingface.co/Raul2718/SFDemorpher/resolve/main/styledemorpher/iterative_encoder/checkpoint_last.pth.tar) (optional) | `models/demorphers/styledemorpher/trained_models/iterative_encoder/checkpoints/checkpoint_last.pth.tar` |
+| [**StyleDemorpher (StyleGAN2 morphs)**](https://huggingface.co/Raul2718/SFDemorpher/resolve/main/styledemorpher/demorpher_stylegan2/checkpoint_last.pth.tar) (optional) | `models/demorphers/styledemorpher/trained_models/demorpher_stylegan2/checkpoints/checkpoint_last.pth.tar` |
+| [**StyleDemorpher (traditional morphs)**](https://huggingface.co/Raul2718/SFDemorpher/resolve/main/styledemorpher/demorpher_traditional/checkpoint_last.pth.tar) (optional) | `models/demorphers/styledemorpher/trained_models/demorpher_traditional/checkpoints/checkpoint_last.pth.tar` |
+
+The StyleDemorpher weights are only needed to run inference with StyleDemorpher (`--model styledemorpher_stylegan2` or `--model styledemorpher_traditional`); the encoder is required for both.
 
 ## Data Preprocessing
 Before training, all input images must be preprocessed through two steps: background removal and face alignment.
@@ -190,6 +195,7 @@ Text file where each line should contain two absolute paths separated by comma o
 - `--no-preprocessing`: Skip BiRefNet background removal and FFHQ alignment. **Use this if images are already preprocessed for faster GPU-only inference**.
 - `--similarity-score`: Return raw AdaFace cosine similarity score (-1 to 1) instead of mapped score.
 - `--checkpoint`: Path to SFDemorpher checkpoint (default: uses path from `configs/paths.py`).
+- `--model`: Demorphing model: `sfdemorpher` (default), `styledemorpher_stylegan2` or `styledemorpher_traditional`.
 
 ### Output Files
 

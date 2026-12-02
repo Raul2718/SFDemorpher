@@ -14,7 +14,6 @@ logs/
 evaluation/
 .etc/
 morph_creation/
-models/demorphers/styledemorpher/
 
 tools/acida/
 tools/face_demorphing/
